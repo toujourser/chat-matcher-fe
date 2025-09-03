@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="随机匹配聊天室 - 基于React和TypeScript构建的现代化聊天应用" />
+    <meta name="keywords" content="聊天室,随机匹配,在线聊天,React,TypeScript" />
+    <meta name="author" content="Chat Matcher" />
+    <title>💬 随机匹配聊天室</title>
+    <!-- 禁用移动端的双击缩放和其他触摸行为 -->
+    <style>
+      * {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      
+      /* 允许在消息中选择文本 */
+      [data-selectable="true"] {
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      
+      /* 防止iOS Safari自动缩放输入框 */
+      input, textarea {
+        font-size: 16px !important;
+        transform: scale(1);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
