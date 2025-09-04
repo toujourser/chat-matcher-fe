@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { ThemeToggleWithStore } from './components'
 import { MatchPage, ChatPage } from './pages'
 import { useChatStore, useThemeStore, initializeTheme } from './stores'

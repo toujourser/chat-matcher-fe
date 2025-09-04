@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useMatchStore, useChatStore } from '../stores'
-import { chatApi, appConfig } from '../api'
+import { chatApi } from '../api'
 import { generateRandomName } from '../utils'
 import type { User } from '../types'
 import './MatchPage.css'
@@ -9,14 +9,13 @@ export const MatchPage: React.FC = () => {
   const [username, setUsername] = useState('')
   const [isMatching, setIsMatching] = useState(false)
   const [matchTimeout, setMatchTimeout] = useState<number | null>(null)
+  const [abortController, setAbortController] = useState<AbortController | null>(null)
   
   const { 
     status: matchStatus, 
     errorMessage, 
-    retryCount,
     setStatus: setMatchStatus,
     setErrorMessage,
-    incrementRetryCount,
     resetRetryCount,
     reset: resetMatchState 
   } = useMatchStore()
@@ -28,14 +27,17 @@ export const MatchPage: React.FC = () => {
     setCurrentPage 
   } = useChatStore()
 
-  // 清理定时器
+  // 清理定时器和 AbortController
   useEffect(() => {
     return () => {
       if (matchTimeout) {
         clearTimeout(matchTimeout)
       }
+      if (abortController) {
+        abortController.abort()
+      }
     }
-  }, [matchTimeout])
+  }, [matchTimeout, abortController])
 
   // 生成随机用户名
   const handleGenerateRandomName = () => {
@@ -82,8 +84,12 @@ export const MatchPage: React.FC = () => {
 
   // 尝试匹配
   const attemptMatch = async (userId: string) => {
+    // 创建新的 AbortController
+    const controller = new AbortController()
+    setAbortController(controller)
+    
     try {
-      const response = await chatApi.requestMatch(userId)
+      const response = await chatApi.requestMatch(userId, controller.signal)
       
       if (response.matched && response.room_id && response.partner_id) {
         // 匹配成功
@@ -102,6 +108,7 @@ export const MatchPage: React.FC = () => {
         })
         
         setIsMatching(false)
+        setAbortController(null)
         resetRetryCount()
         
         // 延迟一下再跳转，让用户看到成功状态
@@ -110,39 +117,36 @@ export const MatchPage: React.FC = () => {
         }, 500)
         
       } else {
-        // 匹配失败，继续重试
-        incrementRetryCount()
-        
-        const timeout = window.setTimeout(() => {
-          if (isMatching) {
-            attemptMatch(userId)
-          }
-        }, appConfig.matchRetryInterval)
-        
-        setMatchTimeout(timeout)
+        // 未匹配到，直接提示用户
+        setIsMatching(false)
+        setAbortController(null)
+        setMatchStatus('failed')
+        setErrorMessage('未找到可用的聊天伙伴，请再次尝试')
       }
     } catch (error) {
+      // 如果是用户取消操作，不显示错误
+      if (error instanceof Error && error.message === 'ABORTED') {
+        console.log('匹配请求已取消')
+        return
+      }
+      
       console.error('匹配请求失败:', error)
+      setIsMatching(false)
+      setAbortController(null)
       setMatchStatus('failed')
-      setErrorMessage(error instanceof Error ? error.message : '匹配失败，请重试')
-      
-      // 自动重试
-      const timeout = window.setTimeout(() => {
-        if (isMatching && retryCount < 10) { // 最多重试10次
-          setMatchStatus('matching')
-          setErrorMessage(null)
-          attemptMatch(userId)
-        } else {
-          setIsMatching(false)
-        }
-      }, appConfig.matchRetryInterval)
-      
-      setMatchTimeout(timeout)
+      setErrorMessage(error instanceof Error ? error.message : '网络错误，请检查网络连接')
     }
   }
 
   // 停止匹配
   const handleStopMatch = () => {
+    // 取消正在进行的 API 请求
+    if (abortController) {
+      abortController.abort()
+      setAbortController(null)
+      console.log('已取消匹配请求')
+    }
+    
     setIsMatching(false)
     resetMatchState()
     if (matchTimeout) {
@@ -206,11 +210,6 @@ export const MatchPage: React.FC = () => {
             <>
               <div className="loading"></div>
               正在寻找聊天伙伴...
-              {retryCount > 0 && (
-                <div className="retry-info">
-                  重试次数: {retryCount}
-                </div>
-              )}
             </>
           )}
           
@@ -220,7 +219,7 @@ export const MatchPage: React.FC = () => {
           
           {matchStatus === 'failed' && errorMessage && (
             <>
-              {errorMessage}
+              <div className="failed-message">{errorMessage}</div>
               <button
                 className="retry-btn"
                 onClick={handleRetryMatch}

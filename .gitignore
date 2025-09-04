@@ -154,3 +154,6 @@ Thumbs.db
 
 # pnpm files
 .pnpm-debug.log*
+
+Makefile
+chat-matcher-fe-*

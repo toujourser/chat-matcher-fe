@@ -19,6 +19,9 @@ export interface ChatRoom {
 // 消息类型
 export type MessageType = 'text' | 'image' | 'system'
 
+// 系统消息分类
+export type SystemMessageCategory = 'connection' | 'send-error' | 'general'
+
 // 消息接口
 export interface Message {
   id: string
@@ -27,6 +30,7 @@ export interface Message {
   type: MessageType
   timestamp: Date
   roomId?: string
+  systemCategory?: SystemMessageCategory // 系统消息分类，用于消息替换
 }
 
 // WebSocket消息格式

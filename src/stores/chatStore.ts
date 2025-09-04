@@ -16,6 +16,7 @@ interface ChatStore extends ChatState {
   setCurrentRoom: (room: ChatRoom | null) => void
   setPartnerId: (partnerId: string | null) => void
   addMessage: (message: Message) => void
+  addOrUpdateSystemMessage: (message: Message) => void // 新增：智能添加系统消息
   clearMessages: () => void
   setConnectionStatus: (status: ConnectionStatus) => void
   setIsTyping: (isTyping: boolean) => void
@@ -34,7 +35,7 @@ const initialState: ChatState = {
 
 export const useChatStore = create<ChatStore>()(
   subscribeWithSelector(
-    (set, get) => ({
+    (set) => ({
       ...initialState,
       
       setCurrentPage: (page: AppPage) => {
@@ -57,6 +58,27 @@ export const useChatStore = create<ChatStore>()(
         set((state) => ({
           messages: [...state.messages, message]
         }))
+      },
+      
+      addOrUpdateSystemMessage: (message: Message) => {
+        set((state) => {
+          // 如果是系统消息且有分类，尝试替换相同分类的消息
+          if (message.type === 'system' && message.systemCategory) {
+            const existingIndex = state.messages.findIndex(
+              msg => msg.type === 'system' && 
+                     msg.systemCategory === message.systemCategory
+            )
+            
+            if (existingIndex !== -1) {
+              // 移除旧消息，并将新消息添加到末尾，确保系统消息显示在最下面
+              const updatedMessages = state.messages.filter((_, index) => index !== existingIndex)
+              return { messages: [...updatedMessages, message] }
+            }
+          }
+          
+          // 如果没有找到可替换的消息，正常添加到末尾
+          return { messages: [...state.messages, message] }
+        })
       },
       
       clearMessages: () => {

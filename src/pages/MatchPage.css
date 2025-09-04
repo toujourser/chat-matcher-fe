@@ -178,6 +178,12 @@
   color: var(--text-secondary);
 }
 
+.failed-message {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
 .retry-btn {
   margin-top: 0.5rem;
   padding: 0.5rem 1rem;

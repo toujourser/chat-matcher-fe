@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useChatStore } from '../stores'
+import { useChatStore, useMatchStore } from '../stores'
 import { wsManager } from '../utils/websocket'
 import { chatApi } from '../api'
 import { generateId } from '../utils'
-import type { Message, WSMessage } from '../types'
+import type { Message, WSMessage, MessageType, SystemMessageCategory } from '../types'
 import './ChatPage.css'
 
 export const ChatPage: React.FC = () => {
@@ -19,11 +19,14 @@ export const ChatPage: React.FC = () => {
     messages,
     connectionStatus,
     addMessage,
+    addOrUpdateSystemMessage, // 新增：智能添加系统消息
     clearMessages,
     setConnectionStatus,
     setCurrentPage,
     reset: resetChatState
   } = useChatStore()
+
+  const { reset: resetMatchState } = useMatchStore()
 
   // 自动滚动到底部
   const scrollToBottom = () => {
@@ -50,14 +53,17 @@ export const ChatPage: React.FC = () => {
       onOpen: () => {
         console.log('WebSocket连接已建立')
         setIsConnecting(false)
-        addSystemMessage('已连接到聊天室，开始聊天吧！')
+        addConnectionMessage('已连接到聊天室，开始聊天吧！') // 连接消息
       },
       onMessage: (wsMessage: WSMessage) => {
+        // 修复系统消息的类型判断
+        const messageType = wsMessage.from === 'system' ? 'system' : wsMessage.type
+        
         const message: Message = {
           id: generateId(),
           from: wsMessage.from,
           content: wsMessage.content,
-          type: wsMessage.type,
+          type: messageType as MessageType,
           timestamp: wsMessage.timestamp ? new Date(wsMessage.timestamp) : new Date(),
           roomId: currentRoom.id
         }
@@ -65,16 +71,16 @@ export const ChatPage: React.FC = () => {
       },
       onClose: () => {
         console.log('WebSocket连接已关闭')
-        addSystemMessage('连接已断开')
+        addConnectionMessage('连接已断开') // 连接消息
       },
       onError: (error) => {
         console.error('WebSocket错误:', error)
-        addSystemMessage('连接错误，请刷新页面重试')
+        addConnectionMessage('连接错误，请刷新页面重试') // 连接消息
         setIsConnecting(false)
       },
       onReconnect: (attempt) => {
         console.log(`正在重连... (${attempt}/5)`)
-        addSystemMessage(`正在重连... (${attempt}/5)`)
+        addConnectionMessage(`正在重连... (${attempt}/5)`) // 连接消息
       }
     })
 
@@ -94,17 +100,34 @@ export const ChatPage: React.FC = () => {
     }
   }, [currentUser, currentRoom, partnerId, addMessage, setConnectionStatus])
 
-  // 添加系统消息
-  const addSystemMessage = (content: string) => {
+  // 添加系统消息（普通类型，不替换）
+  const addSystemMessage = (content: string, category: SystemMessageCategory = 'general') => {
     const message: Message = {
       id: generateId(),
       from: 'system',
       content,
       type: 'system',
       timestamp: new Date(),
-      roomId: currentRoom?.id || ''
+      roomId: currentRoom?.id || '',
+      systemCategory: category
     }
-    addMessage(message)
+    
+    // 根据分类决定是否替换
+    if (category === 'general') {
+      addMessage(message) // 普通系统消息正常添加
+    } else {
+      addOrUpdateSystemMessage(message) // 连接和错误消息支持替换
+    }
+  }
+  
+  // 添加连接状态消息（会替换相同类型的消息）
+  const addConnectionMessage = (content: string) => {
+    addSystemMessage(content, 'connection')
+  }
+  
+  // 添加发送错误消息（会替换相同类型的消息）
+  const addSendErrorMessage = (content: string) => {
+    addSystemMessage(content, 'send-error')
   }
 
   // 发送文本消息
@@ -131,7 +154,7 @@ export const ChatPage: React.FC = () => {
       }
       addMessage(message)
     } else {
-      addSystemMessage('消息发送失败，请检查网络连接')
+      addSendErrorMessage('消息发送失败，请检查网络连接') // 发送错误消息
     }
   }
 
@@ -162,11 +185,11 @@ export const ChatPage: React.FC = () => {
         }
         addMessage(message)
       } else {
-        addSystemMessage('图片发送失败，请检查网络连接')
+        addSendErrorMessage('图片发送失败，请检查网络连接') // 发送错误消息
       }
     } catch (error) {
       console.error('发送图片失败:', error)
-      addSystemMessage('图片处理失败，请重试')
+      addSendErrorMessage('图片处理失败，请重试') // 发送错误消息
     }
   }
 
@@ -180,6 +203,7 @@ export const ChatPage: React.FC = () => {
     wsManager.disconnect()
     clearMessages()
     resetChatState()
+    resetMatchState() // 重置匹配状态
     setCurrentPage('match')
     setConfirmLeave(false)
   }

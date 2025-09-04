@@ -4,8 +4,7 @@ import {
   Textarea, 
   Card, 
   CardBody,
-  Image,
-  Spacer
+  Image
 } from '@heroui/react'
 import { CameraIcon, PaperAirplaneIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { MessageInputProps } from '../types'

@@ -16,12 +16,13 @@ export class ChatAPI {
   /**
    * 请求匹配
    */
-  async requestMatch(userId: string): Promise<MatchResponse> {
+  async requestMatch(userId: string, signal?: AbortSignal): Promise<MatchResponse> {
     try {
       const response = await fetch(`${appConfig.backendUrl}${API_ENDPOINTS.MATCH}`, {
         ...defaultRequestConfig,
         method: 'POST',
-        body: JSON.stringify({ user_id: userId } satisfies MatchRequest)
+        body: JSON.stringify({ user_id: userId } satisfies MatchRequest),
+        signal // 添加 AbortSignal 支持
       })
       
       if (!response.ok) {
@@ -30,6 +31,10 @@ export class ChatAPI {
       
       return await response.json() as MatchResponse
     } catch (error) {
+      // 如果是取消操作，不显示错误
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new Error('ABORTED')
+      }
       console.error('匹配请求失败:', error)
       throw new Error(error instanceof Error ? error.message : '网络错误，请重试')
     }

@@ -4,20 +4,20 @@ import type { AppConfig } from '../types'
 const getBackendUrl = (): string => {
   if (typeof window === 'undefined') return 'http://localhost:9093'
   
-  const hostname = window.location.hostname
-  return hostname === 'localhost' || hostname === '127.0.0.1'
+  // 开发环境使用本地地址，生产环境使用服务器地址
+  return import.meta.env.DEV 
     ? 'http://localhost:9093'
-    : 'https://your-backend-domain.com'
+    : 'http://123.60.183.5'
 }
 
 // 根据环境获取WebSocket地址
 const getWebSocketUrl = (): string => {
   if (typeof window === 'undefined') return 'ws://localhost:9093'
   
-  const hostname = window.location.hostname
-  return hostname === 'localhost' || hostname === '127.0.0.1'
+  // 开发环境使用本地地址，生产环境使用服务器地址
+  return import.meta.env.DEV
     ? 'ws://localhost:9093'
-    : 'wss://your-backend-domain.com'
+    : 'ws://123.60.183.5'
 }
 
 export const appConfig: AppConfig = {
