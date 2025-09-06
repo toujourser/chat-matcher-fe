@@ -91,6 +91,14 @@
   /* 移动端滚动优化 */
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  /* 隐藏滚动条但保持滚动功能 */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* Internet Explorer 10+ */
+}
+
+/* WebKit浏览器隐藏滚动条 */
+.messages::-webkit-scrollbar {
+  display: none;
 }
 
 /* Thread UI 消息组 */
