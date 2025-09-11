@@ -5,6 +5,10 @@ export interface GithubLoginRequest {
   code: string
 }
 
+export interface GoogleLoginRequest {
+  credential: string
+}
+
 export interface GithubLoginResponse {
   code: number
   msg: string
@@ -24,6 +28,18 @@ export interface GithubLoginResponse {
   }
 }
 
+export interface GoogleLoginResponse {
+  code: number
+  msg: string
+  data: {
+    id: number
+    name: string
+    email: string
+    picture: string
+    [key: string]: any
+  }
+}
+
 export interface GithubUserProfile {
   id: string
   name: string
@@ -35,6 +51,13 @@ export interface GithubUserProfile {
   location?: string
   followers?: number
   following?: number
+}
+
+export interface GoogleUserProfile {
+  id: string
+  name: string
+  email: string
+  imageUrl: string
 }
 
 /**
@@ -100,8 +123,50 @@ export class AuthAPI {
     }
   }
 
+  /**
+   * Google 登录
+   * @param credential Google ID Token
+   * @returns 用户信息
+   */
+  async loginWithGoogle(credential: string): Promise<GoogleUserProfile> {
+    try {
+      const response = await fetch(`${appConfig.backendUrl}/api/google/login`, {
+        ...defaultRequestConfig,
+        method: 'POST',
+        body: JSON.stringify({ credential } satisfies GoogleLoginRequest),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Google 登录请求失败: ${response.status} ${response.statusText}`)
+      }
+
+      const data: GoogleLoginResponse = await response.json()
+      
+      if (data.code === 1) {
+        // 转换为本地用户信息格式
+        const userProfile: GoogleUserProfile = {
+          id: data.data.id.toString(),
+          name: data.data.name,
+          email: data.data.email,
+          imageUrl: data.data.picture,
+        }
+        
+        console.log('Google 登录成功:', userProfile)
+        return userProfile
+      } else {
+        throw new Error(data.msg || 'Google 登录失败')
+      }
+    } catch (error) {
+      console.error('Google 登录失败:', error)
+      if (error instanceof Error) {
+        throw error
+      }
+      throw new Error('网络错误，请重试')
+    }
+  }
+
   // 可以在这里添加其他认证相关的 API 方法
-  // 例如：Google 登录、微信登录、Facebook 登录等
+  // 例如：微信登录、Facebook 登录等
 }
 
 // 导出单例实例

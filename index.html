@@ -9,9 +9,8 @@
     <meta name="author" content="Chat Matcher" />
     <title>随机匹配聊天室</title>
     
-    <!-- Google API 依赖 -->
-    <script src="https://apis.google.com/js/platform.js" async defer></script>
-    <meta name="google-signin-client_id" content="476763404701-6r7pake3iotn3s4rf7sk8vh905mcdshm.apps.googleusercontent.com">
+    <!-- Google Identity Services API -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     
     <!-- 禁用移动端的双击缩放和其他触摸行为 -->
     <style>
@@ -36,6 +35,14 @@
   </head>
   <body>
     <div id="root"></div>
+    
+    <!-- Google Identity Services One Tap 配置 -->
+    <div id="g_id_onload"
+         data-client_id="476763404701-6r7pake3iotn3s4rf7sk8vh905mcdshm.apps.googleusercontent.com"
+         data-callback="handleCredentialResponse"
+         data-auto_prompt="false">
+    </div>
+    
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
