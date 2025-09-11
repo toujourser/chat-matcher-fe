@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ThemeToggleWithStore } from './components'
-import { MatchPage, ChatPage } from './pages'
+import { MatchPage, ChatPage, LoginPage } from './pages'
 import { useChatStore, useThemeStore, initializeTheme } from './stores'
 import './App.css'
 
@@ -42,6 +42,7 @@ function App() {
         {/* 页面内容 */}
         {currentPage === 'match' && <MatchPage />}
         {currentPage === 'chat' && <ChatPage />}
+        {currentPage === 'login' && <LoginPage />}
       </div>
     </div>
   )

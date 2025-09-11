@@ -63,7 +63,7 @@ export interface ApiResponse<T> {
 }
 
 // 应用状态相关类型
-export type AppPage = 'match' | 'chat'
+export type AppPage = 'match' | 'chat' | 'login'
 
 export type MatchStatus = 'idle' | 'matching' | 'matched' | 'failed'
 

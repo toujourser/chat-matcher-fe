@@ -2,3 +2,4 @@
 
 export { MatchPage } from './MatchPage'
 export { ChatPage } from './ChatPage'
+export { LoginPage } from './LoginPage'

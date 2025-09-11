@@ -226,3 +226,7 @@ export const truncateText = (text: string, maxLength: number, suffix = '...'): s
 export const cn = (...classes: (string | undefined | null | false)[]): string => {
   return classes.filter(Boolean).join(' ')
 }
+
+// 导出认证工具
+export * from './googleAuth'
+export * from './githubAuth'
