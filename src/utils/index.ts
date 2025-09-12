@@ -228,5 +228,5 @@ export const cn = (...classes: (string | undefined | null | false)[]): string =>
 }
 
 // 导出认证工具
-export * from './googleAuth'
 export * from './githubAuth'
+export * from './googleAuth'

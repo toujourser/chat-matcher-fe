@@ -1,9 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { 
-  initGoogleAuth, 
-  renderGoogleSignInButton,
-  disableGoogleAutoSelect,
-  signOutGoogle,
   initiateGithubLogin,
   getGithubAuthCode,
   loginWithGithubCode,
@@ -11,66 +7,32 @@ import {
   getGithubUserFromStorage,
   signOutGithub,
   isGithubLoggedIn as checkGithubLoginStatus,
-  type GoogleUserProfile,
-  type GithubUserProfile
+  type GithubUserProfile,
+  initiateGoogleLogin,
+  getGoogleAuthCode,
+  loginWithGoogleCode,
+  saveGoogleUserToStorage,
+  getGoogleUserFromStorage,
+  signOutGoogle,
+  isGoogleLoggedIn as checkGoogleLoginStatus,
+  type GoogleUserProfile
 } from '../utils'
 import { useChatStore } from '../stores'
 import './LoginPage.css'
 
 export const LoginPage: React.FC = () => {
   const [isGithubLoading, setIsGithubLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [isGoogleInitialized, setIsGoogleInitialized] = useState(false)
   const [isGithubLoggedIn, setIsGithubLoggedIn] = useState(false)
-  const [currentGoogleUser, setCurrentGoogleUser] = useState<GoogleUserProfile | null>(null)
-  const googleButtonRef = useRef<HTMLDivElement>(null)
+  const [isGoogleLoggedIn, setIsGoogleLoggedIn] = useState(false)
   
   const { setCurrentUser, setCurrentPage } = useChatStore()
 
-  // 初始化时检查Github登录状态
+  // 初始化时检查登录状态
   useEffect(() => {
     setIsGithubLoggedIn(checkGithubLoginStatus())
-  }, [])
-
-  // 初始化Google认证
-  useEffect(() => {
-    const initGoogle = async () => {
-      try {
-        // 等待Google Identity Services API加载
-        const maxWaitTime = 10000 // 最多等待10秒
-        const checkInterval = 100
-        let waitTime = 0
-        
-        while (waitTime < maxWaitTime && typeof window.google === 'undefined') {
-          await new Promise(resolve => setTimeout(resolve, checkInterval))
-          waitTime += checkInterval
-        }
-        
-        if (typeof window.google !== 'undefined') {
-          await initGoogleAuth(handleGoogleLoginSuccess)
-          setIsGoogleInitialized(true)
-          
-          // 渲染Google登录按钮
-          if (googleButtonRef.current) {
-            renderGoogleSignInButton(googleButtonRef.current, {
-              theme: 'outline',
-              size: 'large',
-              text: 'signin_with',
-              shape: 'rectangular',
-              logo_alignment: 'left'
-            })
-          }
-        } else {
-          console.warn('Google Identity Services API加载超时')
-          setError('Google登录服务加载失败，请刷新页面重试')
-        }
-      } catch (error) {
-        console.error('Google认证初始化失败:', error)
-        setError('Google认证初始化失败，请刷新页面重试')
-      }
-    }
-    
-    initGoogle()
+    setIsGoogleLoggedIn(checkGoogleLoginStatus())
   }, [])
 
   // 检查Github回调
@@ -89,7 +51,7 @@ export const LoginPage: React.FC = () => {
           window.history.replaceState({}, document.title, window.location.pathname)
           
           setIsGithubLoggedIn(true)
-          handleLoginSuccess(userProfile, 'github')
+          handleLoginSuccess(userProfile)
         } catch (error) {
           console.error('Github登录失败:', error)
           setError('Github登录失败，请重试')
@@ -101,7 +63,7 @@ export const LoginPage: React.FC = () => {
         const storedGithubUser = getGithubUserFromStorage()
         if (storedGithubUser) {
           setIsGithubLoggedIn(true)
-          handleLoginSuccess(storedGithubUser, 'github')
+          handleLoginSuccess(storedGithubUser)
         }
       }
     }
@@ -109,24 +71,44 @@ export const LoginPage: React.FC = () => {
     handleGithubCallback()
   }, [])
 
-  // 设置Google登录成功回调
-  const handleGoogleLoginSuccess = (userProfile: GoogleUserProfile) => {
-    setCurrentGoogleUser(userProfile)
-    handleLoginSuccess(userProfile, 'google')
-  }
-
-  // 设置Google登录成功回调
+  // 检查Google回调
   useEffect(() => {
-    // 清理函数：在组件卸载时禁用自动选择
-    return () => {
-      if (typeof window.google !== 'undefined') {
-        disableGoogleAutoSelect()
+    const handleGoogleCallback = async () => {
+      const authCode = getGoogleAuthCode()
+      if (authCode) {
+        setIsGoogleLoading(true)
+        try {
+          const userProfile = await loginWithGoogleCode(authCode)
+          
+          // 保存到本地存储
+          saveGoogleUserToStorage(userProfile)
+          
+          // 清除URL中的授权码
+          window.history.replaceState({}, document.title, window.location.pathname)
+          
+          setIsGoogleLoggedIn(true)
+          handleLoginSuccess(userProfile)
+        } catch (error) {
+          console.error('Google登录失败:', error)
+          setError('Google登录失败，请重试')
+        } finally {
+          setIsGoogleLoading(false)
+        }
+      } else {
+        // 检查本地存储中是否有Google用户信息
+        const storedGoogleUser = getGoogleUserFromStorage()
+        if (storedGoogleUser) {
+          setIsGoogleLoggedIn(true)
+          handleLoginSuccess(storedGoogleUser)
+        }
       }
     }
+    
+    handleGoogleCallback()
   }, [])
 
   // 处理登录成功
-  const handleLoginSuccess = (userProfile: GoogleUserProfile | GithubUserProfile, provider: 'google' | 'github') => {
+  const handleLoginSuccess = (userProfile: GithubUserProfile | GoogleUserProfile) => {
     // 设置当前用户
     setCurrentUser({
       id: userProfile.id,
@@ -137,22 +119,7 @@ export const LoginPage: React.FC = () => {
     // 跳转到匹配页面
     setCurrentPage('match')
     
-    console.log(`${provider}登录成功:`, userProfile)
-  }
-
-  // Google登出
-  const handleGoogleLogout = async () => {
-    if (currentGoogleUser) {
-      try {
-        await signOutGoogle(currentGoogleUser.email)
-        setCurrentGoogleUser(null)
-        setError(null)
-        console.log('Google登出成功')
-      } catch (error) {
-        console.error('Google登出失败:', error)
-        setError('Google登出失败，请重试')
-      }
-    }
+    console.log(`登录成功:`, userProfile)
   }
 
   // Github登录/登出
@@ -178,6 +145,29 @@ export const LoginPage: React.FC = () => {
     }
   }
 
+  // Google登录/登出
+  const handleGoogleAction = () => {
+    if (isGoogleLoggedIn) {
+      // 当前已登录，执行登出
+      signOutGoogle()
+      setIsGoogleLoggedIn(false)
+      setError(null)
+      console.log('Google登出成功')
+    } else {
+      // 当前未登录，执行登录
+      setIsGoogleLoading(true)
+      setError(null)
+      
+      try {
+        initiateGoogleLogin()
+      } catch (error) {
+        console.error('Google登录失败:', error)
+        setError('Google登录失败，请重试')
+        setIsGoogleLoading(false)
+      }
+    }
+  }
+
   // 返回匹配页面
   const handleBackToMatch = () => {
     setCurrentPage('match')
@@ -192,44 +182,6 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <div className="login-options">
-          {/* Google登录按钮 */}
-          <div className="google-login-container">
-            {currentGoogleUser ? (
-              <div className="google-user-info">
-                <div className="user-profile">
-                  <img src={currentGoogleUser.imageUrl} alt={currentGoogleUser.name} className="user-avatar" />
-                  <div className="user-details">
-                    <p className="user-name">{currentGoogleUser.name}</p>
-                    <p className="user-email">{currentGoogleUser.email}</p>
-                  </div>
-                </div>
-                <button 
-                  className="logout-btn"
-                  onClick={handleGoogleLogout}
-                >
-                  退出Google
-                </button>
-              </div>
-            ) : (
-              <div 
-                ref={googleButtonRef} 
-                className="google-signin-button"
-                style={{ 
-                  display: isGoogleInitialized ? 'block' : 'none',
-                  minHeight: '44px',
-                  width: '100%'
-                }}
-              />
-            )}
-            
-            {!isGoogleInitialized && (
-              <div className="google-loading">
-                <div className="loading-spinner"></div>
-                <span>正在加载Google登录...</span>
-              </div>
-            )}
-          </div>
-
           {/* Github登录/登出按钮 */}
           <button
             className={`login-btn github-btn ${isGithubLoading ? 'loading' : ''} ${isGithubLoggedIn ? 'logout-btn' : ''}`}
@@ -247,6 +199,26 @@ export const LoginPage: React.FC = () => {
             </div>
             <span>
               {isGithubLoading ? '处理中...' : isGithubLoggedIn ? '退出 Github' : '使用 Github 登录'}
+            </span>
+          </button>
+
+          {/* Google登录/登出按钮 */}
+          <button
+            className={`login-btn google-btn ${isGoogleLoading ? 'loading' : ''} ${isGoogleLoggedIn ? 'logout-btn' : ''}`}
+            onClick={handleGoogleAction}
+            disabled={isGoogleLoading}
+          >
+            <div className="btn-icon">
+              {isGoogleLoading ? (
+                <div className="loading-spinner"></div>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z" />
+                </svg>
+              )}
+            </div>
+            <span>
+              {isGoogleLoading ? '处理中...' : isGoogleLoggedIn ? '退出 Google' : '使用 Google 登录'}
             </span>
           </button>
         </div>

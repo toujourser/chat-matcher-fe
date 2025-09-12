@@ -5,10 +5,6 @@ export interface GithubLoginRequest {
   code: string
 }
 
-export interface GoogleLoginRequest {
-  credential: string
-}
-
 export interface GithubLoginResponse {
   code: number
   msg: string
@@ -28,18 +24,6 @@ export interface GithubLoginResponse {
   }
 }
 
-export interface GoogleLoginResponse {
-  code: number
-  msg: string
-  data: {
-    id: number
-    name: string
-    email: string
-    picture: string
-    [key: string]: any
-  }
-}
-
 export interface GithubUserProfile {
   id: string
   name: string
@@ -53,11 +37,36 @@ export interface GithubUserProfile {
   following?: number
 }
 
+// Google登录相关类型定义
+export interface GoogleLoginRequest {
+  code: string
+}
+
+export interface GoogleLoginResponse {
+  code: number
+  msg: string
+  data: {
+    id: string
+    email: string
+    verified_email: boolean
+    name: string
+    given_name: string
+    family_name: string
+    picture: string
+    locale: string
+    [key: string]: any
+  }
+}
+
 export interface GoogleUserProfile {
   id: string
   name: string
   email: string
-  imageUrl: string
+  avatarUrl: string
+  givenName?: string
+  familyName?: string
+  locale?: string
+  verified?: boolean
 }
 
 /**
@@ -125,15 +134,15 @@ export class AuthAPI {
 
   /**
    * Google 登录
-   * @param credential Google ID Token
+   * @param code Google 授权码
    * @returns 用户信息
    */
-  async loginWithGoogle(credential: string): Promise<GoogleUserProfile> {
+  async loginWithGoogle(code: string): Promise<GoogleUserProfile> {
     try {
       const response = await fetch(`${appConfig.backendUrl}/api/google/login`, {
         ...defaultRequestConfig,
         method: 'POST',
-        body: JSON.stringify({ credential } satisfies GoogleLoginRequest),
+        body: JSON.stringify({ code } satisfies GoogleLoginRequest),
       })
 
       if (!response.ok) {
@@ -145,10 +154,14 @@ export class AuthAPI {
       if (data.code === 1) {
         // 转换为本地用户信息格式
         const userProfile: GoogleUserProfile = {
-          id: data.data.id.toString(),
+          id: data.data.id,
           name: data.data.name,
-          email: data.data.email,
-          imageUrl: data.data.picture,
+          email: data.data.email || '',
+          avatarUrl: data.data.picture,
+          givenName: data.data.given_name,
+          familyName: data.data.family_name,
+          locale: data.data.locale,
+          verified: data.data.verified_email
         }
         
         console.log('Google 登录成功:', userProfile)
